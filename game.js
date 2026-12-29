@@ -1,6 +1,7 @@
 (() => {
   'use strict';
 
+  const BEGINNER_WORDS = ['cat', 'dog', 'run', 'sun', 'hat', 'pen', 'cup', 'red', 'map', 'box'];
   const WORDS = [
     'code', 'fast', 'jump', 'run', 'type', 'dash', 'loop', 'byte', 'grid', 'node',
     'spark', 'swift', 'laser', 'pulse', 'cloud', 'logic', 'stack', 'queue', 'frame',
@@ -39,8 +40,13 @@
   const OBSTACLE_COLORS = ['#ec4899', '#8b5cf6', '#f97316', '#06b6d4', '#e11d48'];
   const OBSTACLE_TYPES = ['box', 'barrier', 'rock'];
   const GROUND_Y = canvas.height - 96;
-  const WORDS_PER_LEVEL = 5;
+  const LEVEL_1_WORDS = 10;
+  const LEVEL_1_TIME = 120;
   const MIN_OBSTACLE_GAP = 220;
+
+  function getWordsTargetForLevel(level) {
+    return level === 1 ? LEVEL_1_WORDS : 5 + level * 2;
+  }
 
   const state = {
     mode: 'start', // 'start' | 'playing' | 'paused' | 'level_complete' | 'game_over'
@@ -50,6 +56,7 @@
     maxLives: 5,
     streak: 0,
     wordsClearedInLevel: 0,
+    timeRemaining: LEVEL_1_TIME,
     elapsedSeconds: 0,
     obstacles: [],
     coins: [],
@@ -94,6 +101,7 @@
     state.lives = 3;
     state.streak = 0;
     state.wordsClearedInLevel = 0;
+    state.timeRemaining = LEVEL_1_TIME;
     state.elapsedSeconds = 0;
     state.obstacles = [];
     state.coins = [];
@@ -106,10 +114,10 @@
     state.hitFlashTimer = 0;
     state.invulnTimer = 0;
     state.lastFrameTime = performance.now();
-    state.spawnTimer = 1400;
+    state.spawnTimer = 1800;
     state.coinTimer = 0;
-    state.spawnInterval = 2100;
-    state.baseSpeed = 155;
+    state.spawnInterval = 2600;
+    state.baseSpeed = 105;
     state.runner.x = state.runner.baseX;
     state.runner.y = GROUND_Y;
     state.runner.vy = 0;
@@ -127,7 +135,8 @@
       addFloatingText(state.runner.x + 16, state.runner.y - 60, '+1 Bonus Life!', '#4ade80');
     }
     state.wordsClearedInLevel = 0;
-    state.baseSpeed += 25;
+    state.timeRemaining = Math.max(60, LEVEL_1_TIME - (state.level - 1) * 15);
+    state.baseSpeed = Math.min(260, 105 + (state.level - 1) * 35);
     state.obstacles = [];
     state.coins = [];
     state.activeObstacle = null;
@@ -141,7 +150,8 @@
   }
 
   function spawnObstacle() {
-    const word = WORDS[Math.floor(Math.random() * WORDS.length)];
+    const pool = state.level === 1 ? BEGINNER_WORDS : WORDS;
+    const word = pool[Math.floor(Math.random() * pool.length)];
     const type = OBSTACLE_TYPES[Math.floor(Math.random() * OBSTACLE_TYPES.length)];
     const width = Math.max(44, word.length * 11);
     const height = type === 'barrier' ? 40 : type === 'rock' ? 36 : 44;
@@ -194,6 +204,11 @@
     if (state.mode !== 'playing') return;
 
     state.elapsedSeconds += dt;
+    state.timeRemaining = Math.max(0, state.timeRemaining - dt);
+    if (state.timeRemaining <= 0) {
+      endGame();
+      return;
+    }
     if (state.errorFlashTimer > 0) {
       state.errorFlashTimer = Math.max(0, state.errorFlashTimer - dt);
       if (state.errorFlashTimer === 0 && inputDisplayEl) {
@@ -592,6 +607,25 @@
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
 
+    // Step-by-step tutorial hints on Level 1
+    if (state.mode === 'playing' && state.level === 1 && state.wordsClearedInLevel < 3) {
+      let hintText = 'Step 1: Type the word above the obstacle!';
+      if (state.wordsClearedInLevel === 1) {
+        hintText = 'Step 2: Great! Complete words to jump & clear obstacles.';
+      } else if (state.wordsClearedInLevel === 2) {
+        hintText = 'Step 3: Keep going! Consecutive words build a score streak.';
+      }
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+      ctx.fillRect(canvas.width / 2 - 240, 16, 480, 34);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(canvas.width / 2 - 240, 16, 480, 34);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 14px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(hintText, canvas.width / 2, 38);
+    }
+
     // Pause banner
     if (state.paused) {
       ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
@@ -619,12 +653,12 @@
   }
 
   function updateHud() {
-    levelEl.textContent = String(state.level);
+    levelEl.textContent = state.level === 1 ? '1 (Beginner)' : String(state.level);
     scoreEl.textContent = String(state.score);
     livesEl.textContent = String(state.lives);
     currentWordEl.textContent = state.activeObstacle ? state.activeObstacle.word : '-';
-    progressEl.textContent = `${state.wordsClearedInLevel}/${WORDS_PER_LEVEL}`;
-    timerEl.textContent = `${Math.floor(state.elapsedSeconds)}s`;
+    progressEl.textContent = `${state.wordsClearedInLevel}/${getWordsTargetForLevel(state.level)}`;
+    timerEl.textContent = `${Math.ceil(state.timeRemaining)}s`;
   }
 
   function updateTypedPreview() {
@@ -697,7 +731,7 @@
         state.runner.vy = -420;
       }
 
-      if (state.wordsClearedInLevel >= WORDS_PER_LEVEL) {
+      if (state.wordsClearedInLevel >= getWordsTargetForLevel(state.level)) {
         completedLevelEl.textContent = String(state.level);
         setMode('level_complete');
       }
