@@ -49,6 +49,9 @@
     coins: [],
     particles: [],
     trackOffset: 0,
+    cloudOffset: 0,
+    hillOffset: 0,
+    treeOffset: 0,
     activeObstacle: null,
     typedIndex: 0,
     lastFrameTime: 0,
@@ -157,7 +160,11 @@
     if (state.mode !== 'playing') return;
 
     state.elapsedSeconds += dt;
-    state.trackOffset = (state.trackOffset + state.baseSpeed * dt) % 64;
+    const scrollSpeed = state.baseSpeed + Math.min(180, state.score * 0.15);
+    state.trackOffset = (state.trackOffset + scrollSpeed * dt) % 64;
+    state.cloudOffset = (state.cloudOffset + scrollSpeed * 0.12 * dt) % (canvas.width + 240);
+    state.hillOffset = (state.hillOffset + scrollSpeed * 0.25 * dt) % 320;
+    state.treeOffset = (state.treeOffset + scrollSpeed * 0.55 * dt) % 180;
 
     // Runner jump physics
     if (state.runner.jumping) {
@@ -254,18 +261,42 @@
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, canvas.width, GROUND_Y);
 
-    // Soft clouds
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-    ctx.beginPath();
-    ctx.arc(150, 95, 26, 0, Math.PI * 2);
-    ctx.arc(180, 90, 32, 0, Math.PI * 2);
-    ctx.arc(212, 95, 24, 0, Math.PI * 2);
-    ctx.arc(560, 125, 22, 0, Math.PI * 2);
-    ctx.arc(588, 120, 28, 0, Math.PI * 2);
-    ctx.arc(616, 126, 20, 0, Math.PI * 2);
-    ctx.fill();
+    // Soft scrolling clouds
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+    const cloudPositions = [150, 420, 690];
+    for (let i = 0; i < cloudPositions.length; i++) {
+      const cx = ((cloudPositions[i] - state.cloudOffset + canvas.width + 240) % (canvas.width + 240)) - 120;
+      const cy = 85 + (i % 2) * 35;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+      ctx.arc(cx + 28, cy - 6, 30, 0, Math.PI * 2);
+      ctx.arc(cx + 58, cy, 22, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
-    // Green grass & running track
+    // Parallax distant hills
+    ctx.fillStyle = '#34d399';
+    for (let x = -state.hillOffset - 160; x < canvas.width + 160; x += 320) {
+      ctx.beginPath();
+      ctx.arc(x + 160, GROUND_Y, 150, Math.PI, 0);
+      ctx.fill();
+    }
+
+    // Scrolling trees
+    for (let x = -state.treeOffset; x < canvas.width + 180; x += 180) {
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(x + 16, GROUND_Y - 38, 10, 38);
+      ctx.fillStyle = '#16a34a';
+      ctx.beginPath();
+      ctx.arc(x + 21, GROUND_Y - 52, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath();
+      ctx.arc(x + 17, GROUND_Y - 56, 16, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Green grass & running track road
     ctx.fillStyle = '#22c55e';
     ctx.fillRect(0, GROUND_Y, canvas.width, 18);
     ctx.fillStyle = '#e11d48';
