@@ -3,6 +3,7 @@
 
   const BEGINNER_WORDS = ['cat', 'dog', 'run', 'sun', 'hat', 'pen', 'cup', 'red', 'map', 'box'];
   const EASY_WORDS = ['tree', 'bird', 'fish', 'book', 'home', 'star', 'rain', 'wind', 'leaf', 'road', 'lamp', 'door'];
+  const HAPPY_WORDS = ['smile', 'happy', 'sunny', 'music', 'dance', 'party', 'laugh', 'sweet', 'green', 'light', 'heart', 'cloud', 'magic', 'dream', 'peace'];
   const WORDS = [
     'code', 'fast', 'jump', 'run', 'type', 'dash', 'loop', 'byte', 'grid', 'node',
     'spark', 'swift', 'laser', 'pulse', 'cloud', 'logic', 'stack', 'queue', 'frame',
@@ -27,13 +28,17 @@
   const startOverlay = document.getElementById('start-overlay');
   const pauseOverlay = document.getElementById('pause-overlay');
   const levelOverlay = document.getElementById('level-overlay');
+  const victoryOverlay = document.getElementById('victory-overlay');
   const gameoverOverlay = document.getElementById('gameover-overlay');
   const startBtn = document.getElementById('start-btn');
   const resumeBtn = document.getElementById('resume-btn');
   const nextLevelBtn = document.getElementById('next-level-btn');
+  const victoryRestartBtn = document.getElementById('victory-restart-btn');
   const restartBtn = document.getElementById('restart-btn');
 
   const completedLevelEl = document.getElementById('completed-level');
+  const victoryScoreEl = document.getElementById('victory-score');
+  const victoryLivesEl = document.getElementById('victory-lives');
   const finalLevelEl = document.getElementById('final-level');
   const finalScoreEl = document.getElementById('final-score');
   const finalTimerEl = document.getElementById('final-timer');
@@ -48,6 +53,7 @@
   function getWordsTargetForLevel(level) {
     if (level === 1) return LEVEL_1_WORDS;
     if (level === 2) return 12;
+    if (level === 3) return 15;
     return 5 + level * 2;
   }
 
@@ -95,6 +101,7 @@
     startOverlay.classList.toggle('active', mode === 'start');
     pauseOverlay.classList.toggle('active', mode === 'paused');
     levelOverlay.classList.toggle('active', mode === 'level_complete');
+    victoryOverlay.classList.toggle('active', mode === 'victory');
     gameoverOverlay.classList.toggle('active', mode === 'game_over');
   }
 
@@ -137,6 +144,10 @@
       state.lives = 3;
       state.timeRemaining = 150;
       state.baseSpeed = 115;
+    } else if (state.level === 3) {
+      state.lives = 3;
+      state.timeRemaining = 180;
+      state.baseSpeed = 125;
     } else {
       if (state.lives < state.maxLives) {
         state.lives += 1;
@@ -159,7 +170,13 @@
   }
 
   function spawnObstacle() {
-    const pool = state.level === 1 ? BEGINNER_WORDS : state.level === 2 ? EASY_WORDS : WORDS;
+    const pool = state.level === 1
+      ? BEGINNER_WORDS
+      : state.level === 2
+        ? EASY_WORDS
+        : state.level === 3
+          ? HAPPY_WORDS
+          : WORDS;
     const word = pool[Math.floor(Math.random() * pool.length)];
     const type = OBSTACLE_TYPES[Math.floor(Math.random() * OBSTACLE_TYPES.length)];
     const width = Math.max(44, word.length * 11) + (state.level === 2 ? 6 : 0);
@@ -666,7 +683,9 @@
       ? '1 (Beginner)'
       : state.level === 2
         ? '2 (Easy Runner)'
-        : String(state.level);
+        : state.level === 3
+          ? '3 (Happy Finish)'
+          : String(state.level);
     scoreEl.textContent = String(state.score);
     livesEl.textContent = String(state.lives);
     currentWordEl.textContent = state.activeObstacle ? state.activeObstacle.word : '-';
@@ -745,8 +764,14 @@
       }
 
       if (state.wordsClearedInLevel >= getWordsTargetForLevel(state.level)) {
-        completedLevelEl.textContent = String(state.level);
-        setMode('level_complete');
+        if (state.level === 3) {
+          victoryScoreEl.textContent = String(state.score);
+          victoryLivesEl.textContent = String(state.lives);
+          setMode('victory');
+        } else {
+          completedLevelEl.textContent = String(state.level);
+          setMode('level_complete');
+        }
       }
     }
 
@@ -767,7 +792,7 @@
 
     if (e.key === 'Enter' && state.mode !== 'playing') {
       e.preventDefault();
-      if (state.mode === 'start' || state.mode === 'game_over') {
+      if (state.mode === 'start' || state.mode === 'game_over' || state.mode === 'victory') {
         resetGame();
       } else if (state.mode === 'paused') {
         state.lastFrameTime = performance.now();
@@ -791,6 +816,7 @@
     setMode('playing');
   });
   nextLevelBtn.addEventListener('click', startNextLevel);
+  if (victoryRestartBtn) victoryRestartBtn.addEventListener('click', resetGame);
   restartBtn.addEventListener('click', resetGame);
   window.addEventListener('keydown', handleKeyDown);
   if (mobileInputEl) {
