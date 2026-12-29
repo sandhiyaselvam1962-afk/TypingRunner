@@ -29,7 +29,8 @@
   const finalScoreEl = document.getElementById('final-score');
   const finalTimerEl = document.getElementById('final-timer');
 
-  const GROUND_Y = canvas.height - 80;
+  const OBSTACLE_COLORS = ['#ec4899', '#8b5cf6', '#f97316', '#06b6d4', '#e11d48'];
+  const GROUND_Y = canvas.height - 96;
   const WORDS_PER_LEVEL = 5;
 
   const state = {
@@ -41,11 +42,14 @@
     wordsClearedInLevel: 0,
     elapsedSeconds: 0,
     obstacles: [],
+    coins: [],
     particles: [],
+    trackOffset: 0,
     activeObstacle: null,
     typedIndex: 0,
     lastFrameTime: 0,
     spawnTimer: 0,
+    coinTimer: 0,
     spawnInterval: 2100,
     baseSpeed: 150,
     runner: {
@@ -67,11 +71,14 @@
     state.wordsClearedInLevel = 0;
     state.elapsedSeconds = 0;
     state.obstacles = [];
+    state.coins = [];
     state.particles = [];
+    state.trackOffset = 0;
     state.activeObstacle = null;
     state.typedIndex = 0;
     state.lastFrameTime = performance.now();
     state.spawnTimer = 1400;
+    state.coinTimer = 0;
     state.spawnInterval = 2100;
     state.baseSpeed = 155;
     state.runner.y = GROUND_Y;
@@ -87,14 +94,25 @@
 
   function spawnObstacle() {
     const word = WORDS[Math.floor(Math.random() * WORDS.length)];
-    const width = Math.max(40, word.length * 11);
-    const height = 42;
+    const width = Math.max(44, word.length * 11);
+    const height = 44;
+    const color = OBSTACLE_COLORS[Math.floor(Math.random() * OBSTACLE_COLORS.length)];
     state.obstacles.push({
       word,
       x: canvas.width + 20,
       y: GROUND_Y,
       width,
       height,
+      color,
+      speed: state.baseSpeed + Math.min(180, state.score * 0.15)
+    });
+  }
+
+  function spawnCoin() {
+    state.coins.push({
+      x: canvas.width + 20,
+      y: GROUND_Y - 26 - Math.random() * 48,
+      radius: 12,
       speed: state.baseSpeed + Math.min(180, state.score * 0.15)
     });
   }
@@ -116,6 +134,7 @@
     if (state.paused) return;
 
     state.elapsedSeconds += dt;
+    state.trackOffset = (state.trackOffset + state.baseSpeed * dt) % 64;
 
     // Runner jump physics
     if (state.runner.jumping) {
@@ -167,6 +186,29 @@
       }
     }
 
+    // Spawn coins
+    state.coinTimer += dt * 1000;
+    if (state.coinTimer >= 1800) {
+      state.coinTimer = 0;
+      spawnCoin();
+    }
+
+    // Move & collect coins
+    for (let i = state.coins.length - 1; i >= 0; i--) {
+      const coin = state.coins[i];
+      coin.x -= coin.speed * dt;
+      const rx = state.runner.x + state.runner.width / 2;
+      const ry = state.runner.y - state.runner.height / 2;
+      const dist = Math.hypot(coin.x - rx, coin.y - ry);
+      if (dist < coin.radius + 22) {
+        state.score += 25;
+        createParticles(coin.x, coin.y, '#fbbf24');
+        state.coins.splice(i, 1);
+      } else if (coin.x + coin.radius < 0) {
+        state.coins.splice(i, 1);
+      }
+    }
+
     // Update particles
     for (let i = state.particles.length - 1; i >= 0; i--) {
       const p = state.particles[i];
@@ -182,41 +224,87 @@
   function draw() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Ground line
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 2;
+    // Blue sky gradient
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    skyGrad.addColorStop(0, '#0ea5e9');
+    skyGrad.addColorStop(1, '#bae6fd');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, canvas.width, GROUND_Y);
+
+    // Soft clouds
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
     ctx.beginPath();
-    ctx.moveTo(0, GROUND_Y);
-    ctx.lineTo(canvas.width, GROUND_Y);
-    ctx.stroke();
+    ctx.arc(150, 95, 26, 0, Math.PI * 2);
+    ctx.arc(180, 90, 32, 0, Math.PI * 2);
+    ctx.arc(212, 95, 24, 0, Math.PI * 2);
+    ctx.arc(560, 125, 22, 0, Math.PI * 2);
+    ctx.arc(588, 120, 28, 0, Math.PI * 2);
+    ctx.arc(616, 126, 20, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Green grass & running track
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(0, GROUND_Y, canvas.width, 18);
+    ctx.fillStyle = '#e11d48';
+    ctx.fillRect(0, GROUND_Y + 18, canvas.width, canvas.height - GROUND_Y - 18);
+
+    // White track lane dashes
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    for (let x = -state.trackOffset; x < canvas.width; x += 64) {
+      ctx.fillRect(x, GROUND_Y + 52, 34, 5);
+    }
+
+    // Golden coins
+    for (const coin of state.coins) {
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(coin.x, coin.y, coin.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#d97706';
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(coin.x - 3, coin.y - 3, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Runner
-    ctx.fillStyle = '#38bdf8';
+    ctx.fillStyle = '#1d4ed8';
     ctx.fillRect(
       state.runner.x,
       state.runner.y - state.runner.height,
       state.runner.width,
       state.runner.height
     );
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(state.runner.x + 6, state.runner.y - state.runner.height + 8, 22, 8);
 
-    // Obstacles & words
-    ctx.font = 'bold 16px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    // Colourful obstacles & readable words
+    ctx.font = 'bold 18px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
     ctx.textAlign = 'center';
 
     for (const obs of state.obstacles) {
       const isTarget = obs === state.activeObstacle;
-      ctx.fillStyle = isTarget ? '#f59e0b' : '#ef4444';
+      ctx.fillStyle = isTarget ? '#facc15' : obs.color;
       ctx.fillRect(obs.x, obs.y - obs.height, obs.width, obs.height);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(obs.x, obs.y - obs.height, obs.width, obs.height);
 
       const textX = obs.x + obs.width / 2;
-      const textY = obs.y - obs.height - 12;
+      const textY = obs.y - obs.height - 14;
+      const wordWidth = ctx.measureText(obs.word).width;
+
+      // Dark pill behind word for high-contrast readability
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      ctx.fillRect(textX - wordWidth / 2 - 6, textY - 17, wordWidth + 12, 24);
 
       if (isTarget) {
         const typedPart = obs.word.slice(0, state.typedIndex);
         const remainingPart = obs.word.slice(state.typedIndex);
-        const fullWidth = ctx.measureText(obs.word).width;
         const typedWidth = ctx.measureText(typedPart).width;
-        const startX = textX - fullWidth / 2;
+        const startX = textX - wordWidth / 2;
 
         ctx.textAlign = 'left';
         ctx.fillStyle = '#4ade80';
@@ -225,7 +313,7 @@
         ctx.fillText(remainingPart, startX + typedWidth, textY);
         ctx.textAlign = 'center';
       } else {
-        ctx.fillStyle = '#e2e8f0';
+        ctx.fillStyle = '#f8fafc';
         ctx.fillText(obs.word, textX, textY);
       }
     }
