@@ -21,6 +21,7 @@
   const currentWordEl = document.getElementById('current-word');
   const progressEl = document.getElementById('progress');
   const timerEl = document.getElementById('timer');
+  const muteBtn = document.getElementById('mute-btn');
   const typedPreviewEl = document.getElementById('typed-preview');
   const inputDisplayEl = document.querySelector('.input-display');
   const mobileInputEl = document.getElementById('mobile-input');
@@ -85,6 +86,7 @@
     coinTimer: 0,
     spawnInterval: 2100,
     baseSpeed: 150,
+    muted: false,
     runner: {
       x: 96,
       baseX: 96,
@@ -201,6 +203,69 @@
       radius: 12,
       speed: state.baseSpeed + Math.min(180, state.score * 0.15)
     });
+  }
+
+  let audioCtx = null;
+
+  function playSound(type) {
+    if (state.muted) return;
+    try {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === 'correct') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        osc.start(now);
+        osc.stop(now + 0.06);
+      } else if (type === 'incorrect') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(160, now);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      } else if (type === 'clear') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.14);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.start(now);
+        osc.stop(now + 0.16);
+      } else if (type === 'level') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.1);
+        osc.frequency.setValueAtTime(783.99, now + 0.2);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.start(now);
+        osc.stop(now + 0.35);
+      }
+    } catch {
+      // Ignore audio errors in restricted environments
+    }
+  }
+
+  function toggleMute() {
+    state.muted = !state.muted;
+    if (muteBtn) {
+      muteBtn.textContent = state.muted ? 'Sound: OFF' : 'Sound: ON';
+    }
   }
 
   function addFloatingText(x, y, text, color) {
@@ -718,9 +783,11 @@
       state.typedIndex += 1;
       state.errorFlashTimer = 0;
       if (inputDisplayEl) inputDisplayEl.classList.remove('error');
+      playSound('correct');
     } else {
       // Gentle feedback: highlight mistake without resetting progress
       state.errorFlashTimer = 0.25;
+      playSound('incorrect');
       if (inputDisplayEl) {
         inputDisplayEl.classList.remove('error');
         void inputDisplayEl.offsetWidth;
@@ -753,8 +820,9 @@
 
       const label = state.streak > 1
         ? `+${totalPoints} (x${state.streak} Streak!)`
-        : `+${totalPoints}`;
+        : `+${totalPoints} Nice!`;
       addFloatingText(state.runner.x + 24, state.runner.y - 64, label, '#facc15');
+      playSound('clear');
 
       // Move player forward and jump
       state.runner.x = Math.min(canvas.width - 140, state.runner.x + 56);
@@ -764,6 +832,7 @@
       }
 
       if (state.wordsClearedInLevel >= getWordsTargetForLevel(state.level)) {
+        playSound('level');
         if (state.level === 3) {
           victoryScoreEl.textContent = String(state.score);
           victoryLivesEl.textContent = String(state.lives);
@@ -803,6 +872,11 @@
       return;
     }
 
+    if ((e.key === 'm' || e.key === 'M') && state.mode !== 'playing') {
+      toggleMute();
+      return;
+    }
+
     if (state.mode !== 'playing' || e.ctrlKey || e.metaKey || e.altKey) return;
     if (document.activeElement === mobileInputEl) return;
     if (e.key.length !== 1) return;
@@ -817,6 +891,7 @@
   });
   nextLevelBtn.addEventListener('click', startNextLevel);
   if (victoryRestartBtn) victoryRestartBtn.addEventListener('click', resetGame);
+  if (muteBtn) muteBtn.addEventListener('click', toggleMute);
   restartBtn.addEventListener('click', resetGame);
   window.addEventListener('keydown', handleKeyDown);
   if (mobileInputEl) {
