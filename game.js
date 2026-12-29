@@ -39,6 +39,7 @@
   const OBSTACLE_TYPES = ['box', 'barrier', 'rock'];
   const GROUND_Y = canvas.height - 96;
   const WORDS_PER_LEVEL = 5;
+  const MIN_OBSTACLE_GAP = 220;
 
   const state = {
     mode: 'start', // 'start' | 'playing' | 'paused' | 'level_complete' | 'game_over'
@@ -139,7 +140,7 @@
       width,
       height,
       color,
-      speed: state.baseSpeed + Math.min(180, state.score * 0.15)
+      speed: state.baseSpeed
     });
   }
 
@@ -198,12 +199,14 @@
       }
     }
 
-    // Spawn obstacles
+    // Predictable, spaced obstacle spawning
     state.spawnTimer += dt * 1000;
-    if (state.spawnTimer >= state.spawnInterval) {
+    const lastObs = state.obstacles[state.obstacles.length - 1];
+    const hasRoom = !lastObs || lastObs.x + lastObs.width <= canvas.width - MIN_OBSTACLE_GAP;
+    if (state.spawnTimer >= state.spawnInterval && hasRoom) {
       state.spawnTimer = 0;
       spawnObstacle();
-      state.spawnInterval = Math.max(950, 2100 - state.score * 0.8);
+      state.spawnInterval = Math.max(1100, 2100 - (state.level - 1) * 150);
     }
 
     // Move obstacles
