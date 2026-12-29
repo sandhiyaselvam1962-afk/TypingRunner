@@ -38,11 +38,18 @@
   const restartBtn = document.getElementById('restart-btn');
 
   const completedLevelEl = document.getElementById('completed-level');
+  const levelScoreEl = document.getElementById('level-score');
+  const levelWordsEl = document.getElementById('level-words');
+  const levelAccuracyEl = document.getElementById('level-accuracy');
+  const levelLivesEl = document.getElementById('level-lives');
   const victoryScoreEl = document.getElementById('victory-score');
+  const victoryWordsEl = document.getElementById('victory-words');
+  const victoryAccuracyEl = document.getElementById('victory-accuracy');
   const victoryLivesEl = document.getElementById('victory-lives');
-  const finalLevelEl = document.getElementById('final-level');
   const finalScoreEl = document.getElementById('final-score');
-  const finalTimerEl = document.getElementById('final-timer');
+  const finalWordsEl = document.getElementById('final-words');
+  const finalAccuracyEl = document.getElementById('final-accuracy');
+  const finalLivesEl = document.getElementById('final-lives');
 
   const OBSTACLE_COLORS = ['#ec4899', '#8b5cf6', '#f97316', '#06b6d4', '#e11d48'];
   const OBSTACLE_TYPES = ['box', 'barrier', 'rock'];
@@ -66,6 +73,9 @@
     maxLives: 5,
     streak: 0,
     wordsClearedInLevel: 0,
+    totalWordsCompleted: 0,
+    correctChars: 0,
+    totalChars: 0,
     timeRemaining: LEVEL_1_TIME,
     elapsedSeconds: 0,
     obstacles: [],
@@ -113,6 +123,9 @@
     state.lives = 3;
     state.streak = 0;
     state.wordsClearedInLevel = 0;
+    state.totalWordsCompleted = 0;
+    state.correctChars = 0;
+    state.totalChars = 0;
     state.timeRemaining = LEVEL_1_TIME;
     state.elapsedSeconds = 0;
     state.obstacles = [];
@@ -766,11 +779,17 @@
     }
   }
 
+  function getAccuracy() {
+    if (state.totalChars === 0) return 100;
+    return Math.round((state.correctChars / state.totalChars) * 100);
+  }
+
   function endGame() {
     setMode('game_over');
-    finalLevelEl.textContent = String(state.level);
-    finalScoreEl.textContent = String(state.score);
-    finalTimerEl.textContent = `${Math.floor(state.elapsedSeconds)}s`;
+    if (finalScoreEl) finalScoreEl.textContent = String(state.score);
+    if (finalWordsEl) finalWordsEl.textContent = String(state.totalWordsCompleted);
+    if (finalAccuracyEl) finalAccuracyEl.textContent = `${getAccuracy()}%`;
+    if (finalLivesEl) finalLivesEl.textContent = String(Math.max(0, state.lives));
   }
 
   function processTypedChar(rawChar) {
@@ -779,7 +798,9 @@
     if (!/^[a-z]$/.test(char)) return;
 
     const expectedChar = state.activeObstacle.word[state.typedIndex];
+    state.totalChars += 1;
     if (char === expectedChar) {
+      state.correctChars += 1;
       state.typedIndex += 1;
       state.errorFlashTimer = 0;
       if (inputDisplayEl) inputDisplayEl.classList.remove('error');
@@ -815,6 +836,7 @@
       const totalPoints = basePoints + streakBonus;
       state.score += totalPoints;
       state.wordsClearedInLevel += 1;
+      state.totalWordsCompleted += 1;
       state.activeObstacle = null;
       state.typedIndex = 0;
 
@@ -834,11 +856,17 @@
       if (state.wordsClearedInLevel >= getWordsTargetForLevel(state.level)) {
         playSound('level');
         if (state.level === 3) {
-          victoryScoreEl.textContent = String(state.score);
-          victoryLivesEl.textContent = String(state.lives);
+          if (victoryScoreEl) victoryScoreEl.textContent = String(state.score);
+          if (victoryWordsEl) victoryWordsEl.textContent = String(state.totalWordsCompleted);
+          if (victoryAccuracyEl) victoryAccuracyEl.textContent = `${getAccuracy()}%`;
+          if (victoryLivesEl) victoryLivesEl.textContent = String(state.lives);
           setMode('victory');
         } else {
-          completedLevelEl.textContent = String(state.level);
+          if (completedLevelEl) completedLevelEl.textContent = String(state.level);
+          if (levelScoreEl) levelScoreEl.textContent = String(state.score);
+          if (levelWordsEl) levelWordsEl.textContent = String(state.totalWordsCompleted);
+          if (levelAccuracyEl) levelAccuracyEl.textContent = `${getAccuracy()}%`;
+          if (levelLivesEl) levelLivesEl.textContent = String(state.lives);
           setMode('level_complete');
         }
       }
@@ -869,6 +897,12 @@
       } else if (state.mode === 'level_complete') {
         startNextLevel();
       }
+      return;
+    }
+
+    if ((e.key === 'r' || e.key === 'R') && state.mode !== 'playing') {
+      e.preventDefault();
+      resetGame();
       return;
     }
 

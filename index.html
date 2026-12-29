@@ -64,7 +64,12 @@
       <div id="level-overlay" class="overlay">
         <div class="overlay-card">
           <h2>Level <span id="completed-level">1</span> Complete!</h2>
-          <p>Great speed! Get ready for the next level.</p>
+          <div class="final-stats">
+            <p>Score: <strong id="level-score">0</strong></p>
+            <p>Completed Words: <strong id="level-words">0</strong></p>
+            <p>Accuracy: <strong id="level-accuracy">100%</strong></p>
+            <p>Remaining Lives: <strong id="level-lives">3</strong></p>
+          </div>
           <button id="next-level-btn" class="btn-primary" type="button">Next Level</button>
         </div>
       </div>
@@ -75,7 +80,9 @@
           <p>You completed all 3 levels! Amazing typing!</p>
           <div class="final-stats">
             <p>Final Score: <strong id="victory-score">0</strong></p>
-            <p>Lives Left: <strong id="victory-lives">3</strong></p>
+            <p>Completed Words: <strong id="victory-words">0</strong></p>
+            <p>Accuracy: <strong id="victory-accuracy">100%</strong></p>
+            <p>Remaining Lives: <strong id="victory-lives">3</strong></p>
           </div>
           <button id="victory-restart-btn" class="btn-primary" type="button">Play Again</button>
         </div>
@@ -85,9 +92,10 @@
         <div class="overlay-card">
           <h2>Game Over</h2>
           <div class="final-stats">
-            <p>Level Reached: <strong id="final-level">1</strong></p>
-            <p>Final Score: <strong id="final-score">0</strong></p>
-            <p>Time Survived: <strong id="final-timer">0s</strong></p>
+            <p>Score: <strong id="final-score">0</strong></p>
+            <p>Completed Words: <strong id="final-words">0</strong></p>
+            <p>Accuracy: <strong id="final-accuracy">100%</strong></p>
+            <p>Remaining Lives: <strong id="final-lives">0</strong></p>
           </div>
           <button id="restart-btn" class="btn-primary" type="button">Restart</button>
         </div>
