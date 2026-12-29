@@ -62,6 +62,7 @@
     baseSpeed: 150,
     runner: {
       x: 96,
+      baseX: 96,
       y: GROUND_Y,
       vy: 0,
       width: 34,
@@ -95,6 +96,7 @@
     state.coinTimer = 0;
     state.spawnInterval = 2100;
     state.baseSpeed = 155;
+    state.runner.x = state.runner.baseX;
     state.runner.y = GROUND_Y;
     state.runner.vy = 0;
     state.runner.jumping = false;
@@ -169,12 +171,18 @@
     state.hillOffset = (state.hillOffset + scrollSpeed * 0.25 * dt) % 320;
     state.treeOffset = (state.treeOffset + scrollSpeed * 0.55 * dt) % 180;
 
+    // Ease runner back to baseX after forward dash
+    if (state.runner.x > state.runner.baseX) {
+      state.runner.x = Math.max(state.runner.baseX, state.runner.x - 140 * dt);
+    }
+
     // Runner jump physics
     if (state.runner.jumping) {
       state.runner.vy += 1200 * dt;
       state.runner.y += state.runner.vy * dt;
       if (state.runner.y >= GROUND_Y) {
-        state.runner.y = GROUND_Y;
+        state.runner.x = state.runner.baseX;
+    state.runner.y = GROUND_Y;
         state.runner.vy = 0;
         state.runner.jumping = false;
       }
@@ -573,18 +581,26 @@
     }
 
     if (state.activeObstacle && state.typedIndex >= state.activeObstacle.word.length) {
-      // Word completed: destroy obstacle and jump
-      const idx = state.obstacles.indexOf(state.activeObstacle);
-      if (idx !== -1) {
-        const obs = state.obstacles[idx];
-        createParticles(obs.x + obs.width / 2, obs.y - obs.height / 2, '#4ade80');
-        state.obstacles.splice(idx, 1);
+      // Word completed: clear matching obstacles, move player forward, jump, and update score
+      const completedWord = state.activeObstacle.word;
+      let clearedCount = 0;
+
+      for (let i = state.obstacles.length - 1; i >= 0; i--) {
+        const obs = state.obstacles[i];
+        if (obs.word === completedWord) {
+          createParticles(obs.x + obs.width / 2, obs.y - obs.height / 2, '#4ade80');
+          state.obstacles.splice(i, 1);
+          clearedCount += 1;
+        }
       }
-      state.score += state.activeObstacle.word.length * 10;
+
+      state.score += completedWord.length * 10 * clearedCount;
       state.wordsClearedInLevel += 1;
       state.activeObstacle = null;
       state.typedIndex = 0;
 
+      // Move player forward and jump
+      state.runner.x = Math.min(canvas.width - 140, state.runner.x + 56);
       if (!state.runner.jumping) {
         state.runner.jumping = true;
         state.runner.vy = -420;
