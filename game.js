@@ -35,6 +35,7 @@
   const finalTimerEl = document.getElementById('final-timer');
 
   const OBSTACLE_COLORS = ['#ec4899', '#8b5cf6', '#f97316', '#06b6d4', '#e11d48'];
+  const OBSTACLE_TYPES = ['box', 'barrier', 'rock'];
   const GROUND_Y = canvas.height - 96;
   const WORDS_PER_LEVEL = 5;
 
@@ -120,11 +121,13 @@
 
   function spawnObstacle() {
     const word = WORDS[Math.floor(Math.random() * WORDS.length)];
+    const type = OBSTACLE_TYPES[Math.floor(Math.random() * OBSTACLE_TYPES.length)];
     const width = Math.max(44, word.length * 11);
-    const height = 44;
+    const height = type === 'barrier' ? 40 : type === 'rock' ? 36 : 44;
     const color = OBSTACLE_COLORS[Math.floor(Math.random() * OBSTACLE_COLORS.length)];
     state.obstacles.push({
       word,
+      type,
       x: canvas.width + 20,
       y: GROUND_Y,
       width,
@@ -251,6 +254,131 @@
     }
   }
 
+  function drawRunner(now) {
+    const r = state.runner;
+    const isRunning = state.mode === 'playing' && !r.jumping;
+    const runCycle = now * 0.015;
+    const idleBob = state.mode !== 'playing' && !r.jumping ? Math.sin(now * 0.005) * 2 : 0;
+    const runBob = isRunning ? Math.abs(Math.sin(runCycle)) * -4 : 0;
+    const baseY = r.y + idleBob + runBob;
+    const cx = r.x + r.width / 2;
+
+    // Legs
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    if (r.jumping) {
+      // Tucked jump legs
+      ctx.beginPath();
+      ctx.moveTo(cx - 4, baseY - 14);
+      ctx.lineTo(cx - 10, baseY - 4);
+      ctx.moveTo(cx + 4, baseY - 14);
+      ctx.lineTo(cx + 12, baseY - 6);
+      ctx.stroke();
+    } else if (isRunning) {
+      const swing = Math.sin(runCycle) * 10;
+      ctx.beginPath();
+      ctx.moveTo(cx - 3, baseY - 14);
+      ctx.lineTo(cx - 3 + swing, baseY);
+      ctx.moveTo(cx + 3, baseY - 14);
+      ctx.lineTo(cx + 3 - swing, baseY);
+      ctx.stroke();
+    } else {
+      // Idle stance
+      ctx.beginPath();
+      ctx.moveTo(cx - 5, baseY - 14);
+      ctx.lineTo(cx - 5, baseY);
+      ctx.moveTo(cx + 5, baseY - 14);
+      ctx.lineTo(cx + 5, baseY);
+      ctx.stroke();
+    }
+
+    // Torso
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(cx - 10, baseY - 32, 20, 20);
+
+    // Arms
+    ctx.strokeStyle = '#60a5fa';
+    ctx.lineWidth = 4;
+    if (r.jumping) {
+      ctx.beginPath();
+      ctx.moveTo(cx, baseY - 28);
+      ctx.lineTo(cx + 12, baseY - 38);
+      ctx.stroke();
+    } else if (isRunning) {
+      const armSwing = Math.cos(runCycle) * 10;
+      ctx.beginPath();
+      ctx.moveTo(cx, baseY - 28);
+      ctx.lineTo(cx + armSwing, baseY - 18);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(cx + 8, baseY - 28);
+      ctx.lineTo(cx + 11, baseY - 16);
+      ctx.stroke();
+    }
+
+    // Head & visor
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(cx, baseY - 40, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(cx + 2, baseY - 43, 6, 4);
+  }
+
+  function drawObstacle(obs, isTarget) {
+    const x = obs.x;
+    const y = obs.y - obs.height;
+    const w = obs.width;
+    const h = obs.height;
+    const fill = isTarget ? '#facc15' : obs.color;
+
+    if (obs.type === 'rock') {
+      ctx.fillStyle = isTarget ? '#facc15' : '#64748b';
+      ctx.beginPath();
+      ctx.moveTo(x + 4, obs.y);
+      ctx.lineTo(x, y + h * 0.55);
+      ctx.lineTo(x + w * 0.25, y + 4);
+      ctx.lineTo(x + w * 0.72, y);
+      ctx.lineTo(x + w, y + h * 0.5);
+      ctx.lineTo(x + w - 4, obs.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      return;
+    }
+
+    if (obs.type === 'barrier') {
+      // Hurdle legs
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(x + 4, y + 14, 5, h - 14);
+      ctx.fillRect(x + w - 9, y + 14, 5, h - 14);
+      // Top bar
+      ctx.fillStyle = fill;
+      ctx.fillRect(x, y, w, 16);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, w, 16);
+      return;
+    }
+
+    // Default: box / crate
+    ctx.fillStyle = fill;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+    ctx.beginPath();
+    ctx.moveTo(x + 4, y + 4);
+    ctx.lineTo(x + w - 4, y + h - 4);
+    ctx.moveTo(x + w - 4, y + 4);
+    ctx.lineTo(x + 4, y + h - 4);
+    ctx.stroke();
+  }
+
   function draw() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -323,28 +451,16 @@
       ctx.fill();
     }
 
-    // Runner
-    ctx.fillStyle = '#1d4ed8';
-    ctx.fillRect(
-      state.runner.x,
-      state.runner.y - state.runner.height,
-      state.runner.width,
-      state.runner.height
-    );
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(state.runner.x + 6, state.runner.y - state.runner.height + 8, 22, 8);
+    // Runner with idle, running, and jumping animations
+    drawRunner(performance.now());
 
-    // Colourful obstacles & readable words
+    // Colourful obstacles (boxes, barriers, rocks) & readable words
     ctx.font = 'bold 18px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
     ctx.textAlign = 'center';
 
     for (const obs of state.obstacles) {
       const isTarget = obs === state.activeObstacle;
-      ctx.fillStyle = isTarget ? '#facc15' : obs.color;
-      ctx.fillRect(obs.x, obs.y - obs.height, obs.width, obs.height);
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(obs.x, obs.y - obs.height, obs.width, obs.height);
+      drawObstacle(obs, isTarget);
 
       const textX = obs.x + obs.width / 2;
       const textY = obs.y - obs.height - 14;
