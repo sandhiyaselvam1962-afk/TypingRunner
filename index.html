@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TypingRunner</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <div class="app-container">
+    <header class="hud">
+      <div class="hud-brand">
+        <h1>Typing<span>Runner</span></h1>
+      </div>
+      <div class="hud-stats">
+        <div class="stat">
+          <span class="stat-label">Score</span>
+          <span id="score" class="stat-value">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">WPM</span>
+          <span id="wpm" class="stat-value">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Accuracy</span>
+          <span id="accuracy" class="stat-value">100%</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Lives</span>
+          <span id="lives" class="stat-value">3</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Best</span>
+          <span id="high-score" class="stat-value">0</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="game-stage">
+      <canvas id="game-canvas" width="900" height="420" aria-label="TypingRunner game canvas"></canvas>
+
+      <div id="start-overlay" class="overlay active">
+        <div class="overlay-card">
+          <h2>Ready to Run?</h2>
+          <p>Type the words above incoming obstacles before they reach your runner.</p>
+          <button id="start-btn" class="btn-primary" type="button">Start Game</button>
+        </div>
+      </div>
+
+      <div id="gameover-overlay" class="overlay">
+        <div class="overlay-card">
+          <h2>Game Over</h2>
+          <div class="final-stats">
+            <p>Final Score: <strong id="final-score">0</strong></p>
+            <p>Speed: <strong id="final-wpm">0 WPM</strong></p>
+            <p>Accuracy: <strong id="final-accuracy">100%</strong></p>
+          </div>
+          <button id="restart-btn" class="btn-primary" type="button">Play Again</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="typing-bar">
+      <div class="input-display">
+        <span class="prompt">&gt;</span>
+        <span id="typed-preview" class="typed-text"></span>
+        <span class="cursor"></span>
+      </div>
+      <p class="hint">Press <kbd>Esc</kbd> to pause &middot; Type directly anywhere</p>
+    </footer>
+  </div>
+</body>
+</html>
