@@ -47,11 +47,14 @@
     level: 1,
     score: 0,
     lives: 3,
+    maxLives: 5,
+    streak: 0,
     wordsClearedInLevel: 0,
     elapsedSeconds: 0,
     obstacles: [],
     coins: [],
     particles: [],
+    floatingTexts: [],
     trackOffset: 0,
     cloudOffset: 0,
     hillOffset: 0,
@@ -59,6 +62,8 @@
     activeObstacle: null,
     typedIndex: 0,
     errorFlashTimer: 0,
+    hitFlashTimer: 0,
+    invulnTimer: 0,
     lastFrameTime: 0,
     spawnTimer: 0,
     coinTimer: 0,
@@ -87,15 +92,19 @@
     state.level = 1;
     state.score = 0;
     state.lives = 3;
+    state.streak = 0;
     state.wordsClearedInLevel = 0;
     state.elapsedSeconds = 0;
     state.obstacles = [];
     state.coins = [];
     state.particles = [];
+    state.floatingTexts = [];
     state.trackOffset = 0;
     state.activeObstacle = null;
     state.typedIndex = 0;
     state.errorFlashTimer = 0;
+    state.hitFlashTimer = 0;
+    state.invulnTimer = 0;
     state.lastFrameTime = performance.now();
     state.spawnTimer = 1400;
     state.coinTimer = 0;
@@ -113,6 +122,10 @@
 
   function startNextLevel() {
     state.level += 1;
+    if (state.lives < state.maxLives) {
+      state.lives += 1;
+      addFloatingText(state.runner.x + 16, state.runner.y - 60, '+1 Bonus Life!', '#4ade80');
+    }
     state.wordsClearedInLevel = 0;
     state.baseSpeed += 25;
     state.obstacles = [];
@@ -154,6 +167,16 @@
     });
   }
 
+  function addFloatingText(x, y, text, color) {
+    state.floatingTexts.push({
+      x,
+      y,
+      text,
+      color,
+      life: 0.9
+    });
+  }
+
   function createParticles(x, y, color) {
     for (let i = 0; i < 12; i++) {
       state.particles.push({
@@ -176,6 +199,12 @@
       if (state.errorFlashTimer === 0 && inputDisplayEl) {
         inputDisplayEl.classList.remove('error');
       }
+    }
+    if (state.hitFlashTimer > 0) {
+      state.hitFlashTimer = Math.max(0, state.hitFlashTimer - dt);
+    }
+    if (state.invulnTimer > 0) {
+      state.invulnTimer = Math.max(0, state.invulnTimer - dt);
     }
     const scrollSpeed = state.baseSpeed + Math.min(180, state.score * 0.15);
     state.trackOffset = (state.trackOffset + scrollSpeed * dt) % 64;
@@ -217,7 +246,13 @@
 
       // Check collision with runner
       if (obs.x < state.runner.x + state.runner.width && obs.x + obs.width > state.runner.x) {
-        state.lives -= 1;
+        if (state.invulnTimer <= 0) {
+          state.lives -= 1;
+          state.streak = 0;
+          state.hitFlashTimer = 0.3;
+          state.invulnTimer = 1.0;
+          addFloatingText(state.runner.x + 16, state.runner.y - 60, '-1 Life!', '#f87171');
+        }
         createParticles(obs.x + obs.width / 2, obs.y - obs.height / 2, '#f87171');
         if (state.activeObstacle === obs) {
           state.activeObstacle = null;
@@ -261,6 +296,16 @@
         state.coins.splice(i, 1);
       } else if (coin.x + coin.radius < 0) {
         state.coins.splice(i, 1);
+      }
+    }
+
+    // Update floating texts
+    for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = state.floatingTexts[i];
+      ft.y -= 38 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) {
+        state.floatingTexts.splice(i, 1);
       }
     }
 
@@ -531,6 +576,22 @@
     }
     ctx.globalAlpha = 1;
 
+    // Floating score / life feedback
+    ctx.font = 'bold 16px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    for (const ft of state.floatingTexts) {
+      ctx.globalAlpha = Math.max(0, ft.life / 0.9);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.globalAlpha = 1;
+
+    // Brief hit flash
+    if (state.hitFlashTimer > 0) {
+      ctx.fillStyle = `rgba(248, 113, 113, ${state.hitFlashTimer * 0.7})`;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
     // Pause banner
     if (state.paused) {
       ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
@@ -615,10 +676,19 @@
         }
       }
 
-      state.score += completedWord.length * 10 * clearedCount;
+      state.streak += 1;
+      const basePoints = completedWord.length * 10 * clearedCount;
+      const streakBonus = state.streak > 1 ? state.streak * 15 : 0;
+      const totalPoints = basePoints + streakBonus;
+      state.score += totalPoints;
       state.wordsClearedInLevel += 1;
       state.activeObstacle = null;
       state.typedIndex = 0;
+
+      const label = state.streak > 1
+        ? `+${totalPoints} (x${state.streak} Streak!)`
+        : `+${totalPoints}`;
+      addFloatingText(state.runner.x + 24, state.runner.y - 64, label, '#facc15');
 
       // Move player forward and jump
       state.runner.x = Math.min(canvas.width - 140, state.runner.x + 56);
