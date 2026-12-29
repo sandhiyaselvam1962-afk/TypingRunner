@@ -242,3 +242,19 @@ kbd {
   25% { transform: translateX(-4px); }
   75% { transform: translateX(4px); }
 }
+
+.mobile-input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 1rem;
+  min-width: 150px;
+  flex: 1;
+}
+
+.mobile-input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.75;
+}

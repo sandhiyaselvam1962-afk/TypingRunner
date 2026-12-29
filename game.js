@@ -20,6 +20,7 @@
   const timerEl = document.getElementById('timer');
   const typedPreviewEl = document.getElementById('typed-preview');
   const inputDisplayEl = document.querySelector('.input-display');
+  const mobileInputEl = document.getElementById('mobile-input');
 
   const startOverlay = document.getElementById('start-overlay');
   const pauseOverlay = document.getElementById('pause-overlay');
@@ -580,23 +581,11 @@
     finalTimerEl.textContent = `${Math.floor(state.elapsedSeconds)}s`;
   }
 
-  function handleKeyDown(e) {
-    if (e.key === 'Escape') {
-      if (state.mode === 'playing') {
-        setMode('paused');
-      } else if (state.mode === 'paused') {
-        state.lastFrameTime = performance.now();
-        setMode('playing');
-      }
-      return;
-    }
+  function processTypedChar(rawChar) {
+    if (state.mode !== 'playing' || !state.activeObstacle) return;
+    const char = rawChar.toLowerCase();
+    if (!/^[a-z]$/.test(char)) return;
 
-    if (state.mode !== 'playing' || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key.length !== 1 || !/^[a-zA-Z]$/.test(e.key)) return;
-
-    if (!state.activeObstacle) return;
-
-    const char = e.key.toLowerCase();
     const expectedChar = state.activeObstacle.word[state.typedIndex];
     if (char === expectedChar) {
       state.typedIndex += 1;
@@ -648,6 +637,37 @@
     updateHud();
   }
 
+  function handleKeyDown(e) {
+    if (e.key === 'Escape') {
+      if (state.mode === 'playing') {
+        setMode('paused');
+      } else if (state.mode === 'paused') {
+        state.lastFrameTime = performance.now();
+        setMode('playing');
+      }
+      return;
+    }
+
+    if (e.key === 'Enter' && state.mode !== 'playing') {
+      e.preventDefault();
+      if (state.mode === 'start' || state.mode === 'game_over') {
+        resetGame();
+      } else if (state.mode === 'paused') {
+        state.lastFrameTime = performance.now();
+        setMode('playing');
+      } else if (state.mode === 'level_complete') {
+        startNextLevel();
+      }
+      return;
+    }
+
+    if (state.mode !== 'playing' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (document.activeElement === mobileInputEl) return;
+    if (e.key.length !== 1) return;
+
+    processTypedChar(e.key);
+  }
+
   startBtn.addEventListener('click', resetGame);
   resumeBtn.addEventListener('click', () => {
     state.lastFrameTime = performance.now();
@@ -656,6 +676,15 @@
   nextLevelBtn.addEventListener('click', startNextLevel);
   restartBtn.addEventListener('click', resetGame);
   window.addEventListener('keydown', handleKeyDown);
+  if (mobileInputEl) {
+    mobileInputEl.addEventListener('input', () => {
+      const value = mobileInputEl.value;
+      mobileInputEl.value = '';
+      for (const ch of value) {
+        processTypedChar(ch);
+      }
+    });
+  }
 
   // Start smooth requestAnimationFrame loop
   setMode('start');
