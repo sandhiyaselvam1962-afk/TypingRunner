@@ -21,10 +21,15 @@
   const typedPreviewEl = document.getElementById('typed-preview');
 
   const startOverlay = document.getElementById('start-overlay');
+  const pauseOverlay = document.getElementById('pause-overlay');
+  const levelOverlay = document.getElementById('level-overlay');
   const gameoverOverlay = document.getElementById('gameover-overlay');
   const startBtn = document.getElementById('start-btn');
+  const resumeBtn = document.getElementById('resume-btn');
+  const nextLevelBtn = document.getElementById('next-level-btn');
   const restartBtn = document.getElementById('restart-btn');
 
+  const completedLevelEl = document.getElementById('completed-level');
   const finalLevelEl = document.getElementById('final-level');
   const finalScoreEl = document.getElementById('final-score');
   const finalTimerEl = document.getElementById('final-timer');
@@ -34,8 +39,7 @@
   const WORDS_PER_LEVEL = 5;
 
   const state = {
-    running: false,
-    paused: false,
+    mode: 'start', // 'start' | 'playing' | 'paused' | 'level_complete' | 'game_over'
     level: 1,
     score: 0,
     lives: 3,
@@ -62,9 +66,15 @@
     }
   };
 
+  function setMode(mode) {
+    state.mode = mode;
+    startOverlay.classList.toggle('active', mode === 'start');
+    pauseOverlay.classList.toggle('active', mode === 'paused');
+    levelOverlay.classList.toggle('active', mode === 'level_complete');
+    gameoverOverlay.classList.toggle('active', mode === 'game_over');
+  }
+
   function resetGame() {
-    state.running = true;
-    state.paused = false;
     state.level = 1;
     state.score = 0;
     state.lives = 3;
@@ -85,11 +95,24 @@
     state.runner.vy = 0;
     state.runner.jumping = false;
 
-    startOverlay.classList.remove('active');
-    gameoverOverlay.classList.remove('active');
+    setMode('playing');
     updateHud();
     updateTypedPreview();
-    requestAnimationFrame(gameLoop);
+  }
+
+  function startNextLevel() {
+    state.level += 1;
+    state.wordsClearedInLevel = 0;
+    state.baseSpeed += 25;
+    state.obstacles = [];
+    state.coins = [];
+    state.activeObstacle = null;
+    state.typedIndex = 0;
+    state.spawnTimer = 1200;
+    state.lastFrameTime = performance.now();
+    setMode('playing');
+    updateHud();
+    updateTypedPreview();
   }
 
   function spawnObstacle() {
@@ -131,7 +154,7 @@
   }
 
   function update(dt) {
-    if (state.paused) return;
+    if (state.mode !== 'playing') return;
 
     state.elapsedSeconds += dt;
     state.trackOffset = (state.trackOffset + state.baseSpeed * dt) % 64;
@@ -338,17 +361,18 @@
   }
 
   function gameLoop(timestamp) {
-    if (!state.running) return;
-    const dt = Math.min(0.05, (timestamp - state.lastFrameTime) / 1000);
+    const dt = state.lastFrameTime
+      ? Math.min(0.05, (timestamp - state.lastFrameTime) / 1000)
+      : 0;
     state.lastFrameTime = timestamp;
 
     update(dt);
     draw();
-    updateHud();
-
-    if (state.running) {
-      requestAnimationFrame(gameLoop);
+    if (state.mode === 'playing') {
+      updateHud();
     }
+
+    requestAnimationFrame(gameLoop);
   }
 
   function updateHud() {
@@ -369,26 +393,24 @@
   }
 
   function endGame() {
-    state.running = false;
+    setMode('game_over');
     finalLevelEl.textContent = String(state.level);
     finalScoreEl.textContent = String(state.score);
     finalTimerEl.textContent = `${Math.floor(state.elapsedSeconds)}s`;
-    gameoverOverlay.classList.add('active');
   }
 
   function handleKeyDown(e) {
-    if (!state.running) return;
-
     if (e.key === 'Escape') {
-      state.paused = !state.paused;
-      if (!state.paused) {
+      if (state.mode === 'playing') {
+        setMode('paused');
+      } else if (state.mode === 'paused') {
         state.lastFrameTime = performance.now();
+        setMode('playing');
       }
-      draw();
       return;
     }
 
-    if (state.paused || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (state.mode !== 'playing' || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key.length !== 1 || !/^[a-zA-Z]$/.test(e.key)) return;
 
     const char = e.key.toLowerCase();
@@ -420,17 +442,17 @@
       }
       state.score += state.activeObstacle.word.length * 10;
       state.wordsClearedInLevel += 1;
-      if (state.wordsClearedInLevel >= WORDS_PER_LEVEL) {
-        state.level += 1;
-        state.wordsClearedInLevel = 0;
-        state.baseSpeed += 20;
-      }
       state.activeObstacle = null;
       state.typedIndex = 0;
 
       if (!state.runner.jumping) {
         state.runner.jumping = true;
         state.runner.vy = -420;
+      }
+
+      if (state.wordsClearedInLevel >= WORDS_PER_LEVEL) {
+        completedLevelEl.textContent = String(state.level);
+        setMode('level_complete');
       }
     }
 
@@ -439,9 +461,15 @@
   }
 
   startBtn.addEventListener('click', resetGame);
+  resumeBtn.addEventListener('click', () => {
+    state.lastFrameTime = performance.now();
+    setMode('playing');
+  });
+  nextLevelBtn.addEventListener('click', startNextLevel);
   restartBtn.addEventListener('click', resetGame);
   window.addEventListener('keydown', handleKeyDown);
 
-  // Initial draw
-  draw();
+  // Start smooth requestAnimationFrame loop
+  setMode('start');
+  requestAnimationFrame(gameLoop);
 })();
