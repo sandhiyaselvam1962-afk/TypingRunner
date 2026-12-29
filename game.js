@@ -4,13 +4,6 @@
   const BEGINNER_WORDS = ['cat', 'dog', 'run', 'sun', 'hat', 'pen', 'cup', 'red', 'map', 'box'];
   const EASY_WORDS = ['tree', 'bird', 'fish', 'book', 'home', 'star', 'rain', 'wind', 'leaf', 'road', 'lamp', 'door'];
   const HAPPY_WORDS = ['smile', 'happy', 'sunny', 'music', 'dance', 'party', 'laugh', 'sweet', 'green', 'light', 'heart', 'cloud', 'magic', 'dream', 'peace'];
-  const WORDS = [
-    'code', 'fast', 'jump', 'run', 'type', 'dash', 'loop', 'byte', 'grid', 'node',
-    'spark', 'swift', 'laser', 'pulse', 'cloud', 'logic', 'stack', 'queue', 'frame',
-    'pixel', 'turbo', 'cyber', 'orbit', 'shift', 'blaze', 'focus', 'speed', 'track',
-    'sprint', 'vector', 'matrix', 'stream', 'beacon', 'syntax', 'binary', 'rocket',
-    'signal', 'buffer', 'script', 'render', 'engine', 'thruster', 'velocity', 'keyboard'
-  ];
 
   const canvas = document.getElementById('game-canvas');
   const ctx = canvas.getContext('2d');
@@ -189,9 +182,7 @@
       ? BEGINNER_WORDS
       : state.level === 2
         ? EASY_WORDS
-        : state.level === 3
-          ? HAPPY_WORDS
-          : WORDS;
+        : HAPPY_WORDS;
     const word = pool[Math.floor(Math.random() * pool.length)];
     const type = OBSTACLE_TYPES[Math.floor(Math.random() * OBSTACLE_TYPES.length)];
     const width = Math.max(44, word.length * 11) + (state.level === 2 ? 6 : 0);
@@ -741,6 +732,8 @@
     }
   }
 
+  let rafId = null;
+
   function gameLoop(timestamp) {
     const dt = state.lastFrameTime
       ? Math.min(0.05, (timestamp - state.lastFrameTime) / 1000)
@@ -753,7 +746,14 @@
       updateHud();
     }
 
-    requestAnimationFrame(gameLoop);
+    rafId = requestAnimationFrame(gameLoop);
+  }
+
+  function startLoop() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+    }
+    rafId = requestAnimationFrame(gameLoop);
   }
 
   function updateHud() {
@@ -938,7 +938,13 @@
     });
   }
 
-  // Start smooth requestAnimationFrame loop
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && state.mode === 'playing') {
+      setMode('paused');
+    }
+  });
+
+  // Start smooth single requestAnimationFrame loop
   setMode('start');
-  requestAnimationFrame(gameLoop);
+  startLoop();
 })();
