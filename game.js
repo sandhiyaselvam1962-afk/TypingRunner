@@ -242,7 +242,14 @@
       }
     }
 
-    // Update particles
+    // Auto-select the nearest obstacle as the single target word
+    if (!state.activeObstacle && state.obstacles.length > 0) {
+      state.activeObstacle = state.obstacles.reduce((nearest, obs) =>
+        obs.x < nearest.x ? obs : nearest
+      );
+      state.typedIndex = 0;
+      updateTypedPreview();
+    }
     for (let i = state.particles.length - 1; i >= 0; i--) {
       const p = state.particles[i];
       p.x += p.vx * dt;
@@ -462,30 +469,27 @@
       const isTarget = obs === state.activeObstacle;
       drawObstacle(obs, isTarget);
 
+      if (!isTarget) continue;
+
       const textX = obs.x + obs.width / 2;
       const textY = obs.y - obs.height - 14;
       const wordWidth = ctx.measureText(obs.word).width;
 
-      // Dark pill behind word for high-contrast readability
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-      ctx.fillRect(textX - wordWidth / 2 - 6, textY - 17, wordWidth + 12, 24);
+      // Dark pill behind the single target word for high-contrast readability
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fillRect(textX - wordWidth / 2 - 8, textY - 17, wordWidth + 16, 24);
 
-      if (isTarget) {
-        const typedPart = obs.word.slice(0, state.typedIndex);
-        const remainingPart = obs.word.slice(state.typedIndex);
-        const typedWidth = ctx.measureText(typedPart).width;
-        const startX = textX - wordWidth / 2;
+      const typedPart = obs.word.slice(0, state.typedIndex);
+      const remainingPart = obs.word.slice(state.typedIndex);
+      const typedWidth = ctx.measureText(typedPart).width;
+      const startX = textX - wordWidth / 2;
 
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#4ade80';
-        ctx.fillText(typedPart, startX, textY);
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillText(remainingPart, startX + typedWidth, textY);
-        ctx.textAlign = 'center';
-      } else {
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillText(obs.word, textX, textY);
-      }
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#4ade80';
+      ctx.fillText(typedPart, startX, textY);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(remainingPart, startX + typedWidth, textY);
+      ctx.textAlign = 'center';
     }
 
     // Particles
@@ -560,23 +564,12 @@
     if (state.mode !== 'playing' || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key.length !== 1 || !/^[a-zA-Z]$/.test(e.key)) return;
 
+    if (!state.activeObstacle) return;
+
     const char = e.key.toLowerCase();
-
-    if (!state.activeObstacle) {
-      // Find the nearest obstacle whose word starts with the typed character
-      const candidates = state.obstacles
-        .filter((obs) => obs.word[0] === char)
-        .sort((a, b) => a.x - b.x);
-
-      if (candidates.length > 0) {
-        state.activeObstacle = candidates[0];
-        state.typedIndex = 1;
-      }
-    } else {
-      const expectedChar = state.activeObstacle.word[state.typedIndex];
-      if (char === expectedChar) {
-        state.typedIndex += 1;
-      }
+    const expectedChar = state.activeObstacle.word[state.typedIndex];
+    if (char === expectedChar) {
+      state.typedIndex += 1;
     }
 
     if (state.activeObstacle && state.typedIndex >= state.activeObstacle.word.length) {
