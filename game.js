@@ -2,6 +2,7 @@
   'use strict';
 
   const BEGINNER_WORDS = ['cat', 'dog', 'run', 'sun', 'hat', 'pen', 'cup', 'red', 'map', 'box'];
+  const EASY_WORDS = ['tree', 'bird', 'fish', 'book', 'home', 'star', 'rain', 'wind', 'leaf', 'road', 'lamp', 'door'];
   const WORDS = [
     'code', 'fast', 'jump', 'run', 'type', 'dash', 'loop', 'byte', 'grid', 'node',
     'spark', 'swift', 'laser', 'pulse', 'cloud', 'logic', 'stack', 'queue', 'frame',
@@ -45,7 +46,9 @@
   const MIN_OBSTACLE_GAP = 220;
 
   function getWordsTargetForLevel(level) {
-    return level === 1 ? LEVEL_1_WORDS : 5 + level * 2;
+    if (level === 1) return LEVEL_1_WORDS;
+    if (level === 2) return 12;
+    return 5 + level * 2;
   }
 
   const state = {
@@ -130,19 +133,25 @@
 
   function startNextLevel() {
     state.level += 1;
-    if (state.lives < state.maxLives) {
-      state.lives += 1;
-      addFloatingText(state.runner.x + 16, state.runner.y - 60, '+1 Bonus Life!', '#4ade80');
+    if (state.level === 2) {
+      state.lives = 3;
+      state.timeRemaining = 150;
+      state.baseSpeed = 115;
+    } else {
+      if (state.lives < state.maxLives) {
+        state.lives += 1;
+        addFloatingText(state.runner.x + 16, state.runner.y - 60, '+1 Bonus Life!', '#4ade80');
+      }
+      state.timeRemaining = Math.max(60, LEVEL_1_TIME - (state.level - 1) * 15);
+      state.baseSpeed = Math.min(260, 105 + (state.level - 1) * 35);
     }
     state.wordsClearedInLevel = 0;
-    state.timeRemaining = Math.max(60, LEVEL_1_TIME - (state.level - 1) * 15);
-    state.baseSpeed = Math.min(260, 105 + (state.level - 1) * 35);
     state.obstacles = [];
     state.coins = [];
     state.activeObstacle = null;
     state.typedIndex = 0;
     state.errorFlashTimer = 0;
-    state.spawnTimer = 1200;
+    state.spawnTimer = 2200;
     state.lastFrameTime = performance.now();
     setMode('playing');
     updateHud();
@@ -150,11 +159,11 @@
   }
 
   function spawnObstacle() {
-    const pool = state.level === 1 ? BEGINNER_WORDS : WORDS;
+    const pool = state.level === 1 ? BEGINNER_WORDS : state.level === 2 ? EASY_WORDS : WORDS;
     const word = pool[Math.floor(Math.random() * pool.length)];
     const type = OBSTACLE_TYPES[Math.floor(Math.random() * OBSTACLE_TYPES.length)];
-    const width = Math.max(44, word.length * 11);
-    const height = type === 'barrier' ? 40 : type === 'rock' ? 36 : 44;
+    const width = Math.max(44, word.length * 11) + (state.level === 2 ? 6 : 0);
+    const height = type === 'barrier' ? 40 : type === 'rock' ? 36 : state.level === 2 ? 48 : 44;
     const color = OBSTACLE_COLORS[Math.floor(Math.random() * OBSTACLE_COLORS.length)];
     state.obstacles.push({
       word,
@@ -653,7 +662,11 @@
   }
 
   function updateHud() {
-    levelEl.textContent = state.level === 1 ? '1 (Beginner)' : String(state.level);
+    levelEl.textContent = state.level === 1
+      ? '1 (Beginner)'
+      : state.level === 2
+        ? '2 (Easy Runner)'
+        : String(state.level);
     scoreEl.textContent = String(state.score);
     livesEl.textContent = String(state.lives);
     currentWordEl.textContent = state.activeObstacle ? state.activeObstacle.word : '-';
