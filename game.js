@@ -114,10 +114,10 @@
     state.hitFlashTimer = 0;
     state.invulnTimer = 0;
     state.lastFrameTime = performance.now();
-    state.spawnTimer = 1800;
+    state.spawnTimer = 2400;
     state.coinTimer = 0;
-    state.spawnInterval = 2600;
-    state.baseSpeed = 105;
+    state.spawnInterval = 2400;
+    state.baseSpeed = 95;
     state.runner.x = state.runner.baseX;
     state.runner.y = GROUND_Y;
     state.runner.vy = 0;
