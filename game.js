@@ -12,11 +12,12 @@
   const canvas = document.getElementById('game-canvas');
   const ctx = canvas.getContext('2d');
 
+  const levelEl = document.getElementById('level');
   const scoreEl = document.getElementById('score');
-  const wpmEl = document.getElementById('wpm');
-  const accuracyEl = document.getElementById('accuracy');
   const livesEl = document.getElementById('lives');
-  const highScoreEl = document.getElementById('high-score');
+  const currentWordEl = document.getElementById('current-word');
+  const progressEl = document.getElementById('progress');
+  const timerEl = document.getElementById('timer');
   const typedPreviewEl = document.getElementById('typed-preview');
 
   const startOverlay = document.getElementById('start-overlay');
@@ -24,26 +25,25 @@
   const startBtn = document.getElementById('start-btn');
   const restartBtn = document.getElementById('restart-btn');
 
+  const finalLevelEl = document.getElementById('final-level');
   const finalScoreEl = document.getElementById('final-score');
-  const finalWpmEl = document.getElementById('final-wpm');
-  const finalAccuracyEl = document.getElementById('final-accuracy');
+  const finalTimerEl = document.getElementById('final-timer');
 
-  const STORAGE_KEY = 'typing_runner_high_score';
-  const GROUND_Y = canvas.height - 64;
+  const GROUND_Y = canvas.height - 80;
+  const WORDS_PER_LEVEL = 5;
 
   const state = {
     running: false,
     paused: false,
+    level: 1,
     score: 0,
     lives: 3,
-    highScore: loadHighScore(),
+    wordsClearedInLevel: 0,
+    elapsedSeconds: 0,
     obstacles: [],
     particles: [],
     activeObstacle: null,
     typedIndex: 0,
-    correctChars: 0,
-    totalChars: 0,
-    startTime: 0,
     lastFrameTime: 0,
     spawnTimer: 0,
     spawnInterval: 2100,
@@ -58,38 +58,19 @@
     }
   };
 
-  highScoreEl.textContent = String(state.highScore);
-
-  function loadHighScore() {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? Math.max(0, parseInt(saved, 10) || 0) : 0;
-    } catch {
-      return 0;
-    }
-  }
-
-  function saveHighScore(value) {
-    try {
-      localStorage.setItem(STORAGE_KEY, String(value));
-    } catch {
-      // Ignore storage errors in restricted environments
-    }
-  }
-
   function resetGame() {
     state.running = true;
     state.paused = false;
+    state.level = 1;
     state.score = 0;
     state.lives = 3;
+    state.wordsClearedInLevel = 0;
+    state.elapsedSeconds = 0;
     state.obstacles = [];
     state.particles = [];
     state.activeObstacle = null;
     state.typedIndex = 0;
-    state.correctChars = 0;
-    state.totalChars = 0;
-    state.startTime = performance.now();
-    state.lastFrameTime = state.startTime;
+    state.lastFrameTime = performance.now();
     state.spawnTimer = 1400;
     state.spawnInterval = 2100;
     state.baseSpeed = 155;
@@ -133,6 +114,8 @@
 
   function update(dt) {
     if (state.paused) return;
+
+    state.elapsedSeconds += dt;
 
     // Runner jump physics
     if (state.runner.jumping) {
@@ -280,25 +263,13 @@
     }
   }
 
-  function getWpm() {
-    const elapsedMinutes = Math.max(0.01, (performance.now() - state.startTime) / 60000);
-    return Math.round((state.correctChars / 5) / elapsedMinutes);
-  }
-
-  function getAccuracy() {
-    if (state.totalChars === 0) return 100;
-    return Math.round((state.correctChars / state.totalChars) * 100);
-  }
-
   function updateHud() {
+    levelEl.textContent = String(state.level);
     scoreEl.textContent = String(state.score);
-    wpmEl.textContent = String(getWpm());
-    accuracyEl.textContent = `${getAccuracy()}%`;
     livesEl.textContent = String(state.lives);
-    if (state.score > state.highScore) {
-      state.highScore = state.score;
-      highScoreEl.textContent = String(state.highScore);
-    }
+    currentWordEl.textContent = state.activeObstacle ? state.activeObstacle.word : '-';
+    progressEl.textContent = `${state.wordsClearedInLevel}/${WORDS_PER_LEVEL}`;
+    timerEl.textContent = `${Math.floor(state.elapsedSeconds)}s`;
   }
 
   function updateTypedPreview() {
@@ -311,10 +282,9 @@
 
   function endGame() {
     state.running = false;
-    saveHighScore(state.highScore);
+    finalLevelEl.textContent = String(state.level);
     finalScoreEl.textContent = String(state.score);
-    finalWpmEl.textContent = `${getWpm()} WPM`;
-    finalAccuracyEl.textContent = `${getAccuracy()}%`;
+    finalTimerEl.textContent = `${Math.floor(state.elapsedSeconds)}s`;
     gameoverOverlay.classList.add('active');
   }
 
@@ -334,7 +304,6 @@
     if (e.key.length !== 1 || !/^[a-zA-Z]$/.test(e.key)) return;
 
     const char = e.key.toLowerCase();
-    state.totalChars += 1;
 
     if (!state.activeObstacle) {
       // Find the nearest obstacle whose word starts with the typed character
@@ -345,13 +314,11 @@
       if (candidates.length > 0) {
         state.activeObstacle = candidates[0];
         state.typedIndex = 1;
-        state.correctChars += 1;
       }
     } else {
       const expectedChar = state.activeObstacle.word[state.typedIndex];
       if (char === expectedChar) {
         state.typedIndex += 1;
-        state.correctChars += 1;
       }
     }
 
@@ -364,6 +331,12 @@
         state.obstacles.splice(idx, 1);
       }
       state.score += state.activeObstacle.word.length * 10;
+      state.wordsClearedInLevel += 1;
+      if (state.wordsClearedInLevel >= WORDS_PER_LEVEL) {
+        state.level += 1;
+        state.wordsClearedInLevel = 0;
+        state.baseSpeed += 20;
+      }
       state.activeObstacle = null;
       state.typedIndex = 0;
 

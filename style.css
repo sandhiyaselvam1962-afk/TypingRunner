@@ -29,7 +29,7 @@ body {
 
 .app-container {
   width: 100%;
-  max-width: 940px;
+  max-width: 840px;
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -94,7 +94,10 @@ body {
 #game-canvas {
   display: block;
   width: 100%;
+  max-width: 800px;
+  aspect-ratio: 4 / 3;
   height: auto;
+  margin: 0 auto;
 }
 
 .overlay {

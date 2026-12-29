@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>TypingRunner</title>
+  <title>Typing Runner</title>
   <link rel="stylesheet" href="style.css">
   <script src="game.js" defer></script>
 </head>
@@ -11,34 +11,38 @@
   <div class="app-container">
     <header class="hud">
       <div class="hud-brand">
-        <h1>Typing<span>Runner</span></h1>
+        <h1>Typing <span>Runner</span></h1>
       </div>
       <div class="hud-stats">
         <div class="stat">
+          <span class="stat-label">Level</span>
+          <span id="level" class="stat-value">1</span>
+        </div>
+        <div class="stat">
           <span class="stat-label">Score</span>
           <span id="score" class="stat-value">0</span>
-        </div>
-        <div class="stat">
-          <span class="stat-label">WPM</span>
-          <span id="wpm" class="stat-value">0</span>
-        </div>
-        <div class="stat">
-          <span class="stat-label">Accuracy</span>
-          <span id="accuracy" class="stat-value">100%</span>
         </div>
         <div class="stat">
           <span class="stat-label">Lives</span>
           <span id="lives" class="stat-value">3</span>
         </div>
         <div class="stat">
-          <span class="stat-label">Best</span>
-          <span id="high-score" class="stat-value">0</span>
+          <span class="stat-label">Current Word</span>
+          <span id="current-word" class="stat-value">-</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Progress</span>
+          <span id="progress" class="stat-value">0/5</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Timer</span>
+          <span id="timer" class="stat-value">0s</span>
         </div>
       </div>
     </header>
 
     <main class="game-stage">
-      <canvas id="game-canvas" width="900" height="420" aria-label="TypingRunner game canvas"></canvas>
+      <canvas id="game-canvas" width="800" height="600" aria-label="Typing Runner game canvas"></canvas>
 
       <div id="start-overlay" class="overlay active">
         <div class="overlay-card">
@@ -52,11 +56,11 @@
         <div class="overlay-card">
           <h2>Game Over</h2>
           <div class="final-stats">
+            <p>Level Reached: <strong id="final-level">1</strong></p>
             <p>Final Score: <strong id="final-score">0</strong></p>
-            <p>Speed: <strong id="final-wpm">0 WPM</strong></p>
-            <p>Accuracy: <strong id="final-accuracy">100%</strong></p>
+            <p>Time Survived: <strong id="final-timer">0s</strong></p>
           </div>
-          <button id="restart-btn" class="btn-primary" type="button">Play Again</button>
+          <button id="restart-btn" class="btn-primary" type="button">Restart</button>
         </div>
       </div>
     </main>
