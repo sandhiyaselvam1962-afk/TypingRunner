@@ -19,6 +19,7 @@
   const progressEl = document.getElementById('progress');
   const timerEl = document.getElementById('timer');
   const typedPreviewEl = document.getElementById('typed-preview');
+  const inputDisplayEl = document.querySelector('.input-display');
 
   const startOverlay = document.getElementById('start-overlay');
   const pauseOverlay = document.getElementById('pause-overlay');
@@ -55,6 +56,7 @@
     treeOffset: 0,
     activeObstacle: null,
     typedIndex: 0,
+    errorFlashTimer: 0,
     lastFrameTime: 0,
     spawnTimer: 0,
     coinTimer: 0,
@@ -91,6 +93,7 @@
     state.trackOffset = 0;
     state.activeObstacle = null;
     state.typedIndex = 0;
+    state.errorFlashTimer = 0;
     state.lastFrameTime = performance.now();
     state.spawnTimer = 1400;
     state.coinTimer = 0;
@@ -114,6 +117,7 @@
     state.coins = [];
     state.activeObstacle = null;
     state.typedIndex = 0;
+    state.errorFlashTimer = 0;
     state.spawnTimer = 1200;
     state.lastFrameTime = performance.now();
     setMode('playing');
@@ -165,6 +169,12 @@
     if (state.mode !== 'playing') return;
 
     state.elapsedSeconds += dt;
+    if (state.errorFlashTimer > 0) {
+      state.errorFlashTimer = Math.max(0, state.errorFlashTimer - dt);
+      if (state.errorFlashTimer === 0 && inputDisplayEl) {
+        inputDisplayEl.classList.remove('error');
+      }
+    }
     const scrollSpeed = state.baseSpeed + Math.min(180, state.score * 0.15);
     state.trackOffset = (state.trackOffset + scrollSpeed * dt) % 64;
     state.cloudOffset = (state.cloudOffset + scrollSpeed * 0.12 * dt) % (canvas.width + 240);
@@ -484,19 +494,28 @@
       const wordWidth = ctx.measureText(obs.word).width;
 
       // Dark pill behind the single target word for high-contrast readability
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fillStyle = state.errorFlashTimer > 0 ? 'rgba(127, 29, 29, 0.9)' : 'rgba(15, 23, 42, 0.85)';
       ctx.fillRect(textX - wordWidth / 2 - 8, textY - 17, wordWidth + 16, 24);
+      if (state.errorFlashTimer > 0) {
+        ctx.strokeStyle = '#f87171';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(textX - wordWidth / 2 - 8, textY - 17, wordWidth + 16, 24);
+      }
 
       const typedPart = obs.word.slice(0, state.typedIndex);
-      const remainingPart = obs.word.slice(state.typedIndex);
+      const nextChar = obs.word.slice(state.typedIndex, state.typedIndex + 1);
+      const remainingPart = obs.word.slice(state.typedIndex + 1);
       const typedWidth = ctx.measureText(typedPart).width;
+      const nextWidth = ctx.measureText(nextChar).width;
       const startX = textX - wordWidth / 2;
 
       ctx.textAlign = 'left';
       ctx.fillStyle = '#4ade80';
       ctx.fillText(typedPart, startX, textY);
+      ctx.fillStyle = state.errorFlashTimer > 0 ? '#f87171' : '#f8fafc';
+      ctx.fillText(nextChar, startX + typedWidth, textY);
       ctx.fillStyle = '#f8fafc';
-      ctx.fillText(remainingPart, startX + typedWidth, textY);
+      ctx.fillText(remainingPart, startX + typedWidth + nextWidth, textY);
       ctx.textAlign = 'center';
     }
 
@@ -578,6 +597,16 @@
     const expectedChar = state.activeObstacle.word[state.typedIndex];
     if (char === expectedChar) {
       state.typedIndex += 1;
+      state.errorFlashTimer = 0;
+      if (inputDisplayEl) inputDisplayEl.classList.remove('error');
+    } else {
+      // Gentle feedback: highlight mistake without resetting progress
+      state.errorFlashTimer = 0.25;
+      if (inputDisplayEl) {
+        inputDisplayEl.classList.remove('error');
+        void inputDisplayEl.offsetWidth;
+        inputDisplayEl.classList.add('error');
+      }
     }
 
     if (state.activeObstacle && state.typedIndex >= state.activeObstacle.word.length) {
